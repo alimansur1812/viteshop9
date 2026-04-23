@@ -4,61 +4,87 @@ import ProductCard from "./ProductCard";
 import ProductDetail from "./ProductDetail";
 import LoginPage from "./LoginPage";
 import AboutPage from "./AboutPage";
+import AdminPage from "./AdminPage";
+import AdminLoginPage from "./AdminLoginPage";
 import "./index.css";
 
 export default function App() {
+  
   const [products, setProducts] = useState([]);
+
   const [cart, setCart] = useState(() => JSON.parse(localStorage.getItem("cart") || "[]"));
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user") || "null"));
-  
+  const [adminUser, setAdminUser] = useState(() => JSON.parse(localStorage.getItem("adminUser") || "null"));
+
   const [fullName, setFullName] = useState("");
   const [cardNumber, setCardNumber] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
   const [cvc, setCvc] = useState("");
 
+ 
   useEffect(() => {
-    const load = async () => {
-      const res = await fetch("https://dummyjson.com/products/category/laptops");
-      const data = await res.json();
-      setProducts(data.products);
-    };
-    load();
+    fetch("https://dummyjson.com/products/category/laptops")
+      .then(r => r.json())
+      .then(d => setProducts(d.products));
   }, []);
 
-  useEffect(() => { localStorage.setItem("cart", JSON.stringify(cart)); }, [cart]);
+  useEffect(() => {
+    localStorage.setItem("cart", JSON.stringify(cart));
+  }, [cart]);
 
-  const addToCart = (item) =>
+  
+  function addProduct(product) {
+    setProducts(prev => [product, ...prev]);
+  }
+
+  function updateProduct(id, changes) {
+    setProducts(prev =>
+      prev.map(p => p.id === id ? { ...p, ...changes } : p)
+    );
+  }
+
+  function deleteProduct(id) {
+    setProducts(prev => prev.filter(p => p.id !== id));
+  }
+
+
+  function addToCart(item) {
     setCart(prev => {
-      const found = prev.find(x => x.id === item.id);
-      return found
-        ? prev.map(x => x.id === item.id ? { ...x, qty: x.qty + 1 } : x)
-        : [...prev, { ...item, qty: 1 }];
+      const exists = prev.find(x => x.id === item.id);
+      if (exists) return prev.map(x => x.id === item.id ? { ...x, qty: x.qty + 1 } : x);
+      return [...prev, { ...item, qty: 1 }];
     });
+  }
 
-  const removeOne = (id) =>
-    setCart(prev => prev.map(x => x.id === id ? { ...x, qty: x.qty - 1 } : x).filter(x => x.qty > 0));
+  function removeOne(id) {
+    setCart(prev =>
+      prev.map(x => x.id === id ? { ...x, qty: x.qty - 1 } : x).filter(x => x.qty > 0)
+    );
+  }
 
-  const clearCart = () => { 
-    setCart([]); 
-    setFullName(""); 
-    setCardNumber(""); 
-    setExpiryDate(""); 
-    setCvc("");
-  };
+  function clearCart() {
+    setCart([]);
+    setFullName(""); setCardNumber(""); setExpiryDate(""); setCvc("");
+  }
 
-  const handleOrder = async (e) => {
+  async function handleOrder(e) {
     e.preventDefault();
     await fetch("https://dummyjson.com/carts/add", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: user?.id || 1, products: cart.map(x => ({ id: x.id, quantity: x.qty })) }),
+      body: JSON.stringify({
+        userId: user?.id || 1,
+        products: cart.map(x => ({ id: x.id, quantity: x.qty }))
+      }),
     });
-    alert(`Оплата прошла успешно! Спасибо за покупку, ${fullName}.`);
+    alert(`Оплата прошла успешно! Спасибо, ${fullName}.`);
     clearCart();
-  };
+  }
 
-  const login = (data) => { setUser(data); localStorage.setItem("user", JSON.stringify(data)); };
-  const logout = () => { setUser(null); localStorage.removeItem("user"); };
+  function login(data) { setUser(data); localStorage.setItem("user", JSON.stringify(data)); }
+  function logout() { setUser(null); localStorage.removeItem("user"); }
+  function adminLogin(data) { setAdminUser(data); localStorage.setItem("adminUser", JSON.stringify(data)); }
+  function adminLogout() { setAdminUser(null); localStorage.removeItem("adminUser"); }
 
   const total = cart.reduce((s, x) => s + x.price * x.qty, 0);
   const count = cart.reduce((s, x) => s + x.qty, 0);
@@ -73,14 +99,17 @@ export default function App() {
           <Link to="/cart">Корзина ({count})</Link>
           {user
             ? <span className="nav-user" onClick={logout}>{user.firstName} (Выйти)</span>
-            : <Link to="/login">Войти</Link>}
+            : <Link to="/login">Войти</Link>
+          }
         </div>
       </nav>
 
       <Routes>
         <Route path="/" element={
           <div className="grid">
-            {products.map(p => <ProductCard key={p.id} item={p} onAdd={addToCart} />)}
+            {products.map(p => (
+              <ProductCard key={p.id} item={p} onAdd={addToCart} />
+            ))}
           </div>
         } />
 
@@ -88,36 +117,49 @@ export default function App() {
         <Route path="/about" element={<AboutPage />} />
         <Route path="/login" element={<LoginPage onLogin={login} />} />
 
+        
+        <Route path="/admin" element={
+          adminUser
+            ? <AdminPage
+                products={products}
+                onAdd={addProduct}
+                onUpdate={updateProduct}
+                onDelete={deleteProduct}
+                adminUser={adminUser}
+                onAdminLogout={adminLogout}
+              />
+            : <AdminLoginPage onAdminLogin={adminLogin} />
+        } />
+
         <Route path="/cart" element={
           <div className="page">
             <h2>Ваша корзина</h2>
-            {cart.length === 0 ? <p>Пока пусто</p> : <>
-              {cart.map(item => (
-                <div key={item.id} className="cart-item">
-                  <span className="cart-title">{item.title}</span>
-                  <b className="cart-price">${(item.price * item.qty).toFixed(2)}</b>
-                  <div className="cart-controls">
-                    <button className="qty-btn" onClick={() => removeOne(item.id)}>−</button>
-                    <span>{item.qty}</span>
-                    <button className="qty-btn" onClick={() => addToCart(item)}>+</button>
+            {cart.length === 0 ? <p>Пока пусто</p> : (
+              <>
+                {cart.map(item => (
+                  <div key={item.id} className="cart-item">
+                    <span className="cart-title">{item.title}</span>
+                    <b className="cart-price">${(item.price * item.qty).toFixed(2)}</b>
+                    <div className="cart-controls">
+                      <button className="qty-btn" onClick={() => removeOne(item.id)}>−</button>
+                      <span>{item.qty}</span>
+                      <button className="qty-btn" onClick={() => addToCart(item)}>+</button>
+                    </div>
                   </div>
-                </div>
-              ))}
-              <h3>Итого: ${total.toFixed(2)}</h3>
-              
-              <form className="order-form" onSubmit={handleOrder}>
-                <input placeholder="Полное имя" value={fullName} onChange={e => setFullName(e.target.value)} required />
-                <input placeholder="Номер карты" value={cardNumber} onChange={e => setCardNumber(e.target.value)} maxLength="16" required />
-                
-                <div style={{ display: "flex", gap: "10px", marginBottom: "12px" }}>
-                  <input placeholder="ММ/ГГ" value={expiryDate} onChange={e => setExpiryDate(e.target.value)} maxLength="5" required style={{ marginBottom: "0" }} />
-                  <input type="password" placeholder="CVC (3 цифры)" value={cvc} onChange={e => setCvc(e.target.value)} maxLength="3" required style={{ marginBottom: "0" }} />
-                </div>
-                
-                <button type="submit" className="btn-green">Оплатить</button>
-                <button type="button" className="btn-red" onClick={clearCart}>Очистить</button>
-              </form>
-            </>}
+                ))}
+                <h3>Итого: ${total.toFixed(2)}</h3>
+                <form className="order-form" onSubmit={handleOrder}>
+                  <input placeholder="Полное имя" value={fullName} onChange={e => setFullName(e.target.value)} required />
+                  <input placeholder="Номер карты" value={cardNumber} maxLength="16" onChange={e => setCardNumber(e.target.value)} required />
+                  <div className="card-row">
+                    <input placeholder="ММ/ГГ" value={expiryDate} onChange={e => setExpiryDate(e.target.value)} maxLength="5" required />
+                    <input type="password" placeholder="CVC" value={cvc} onChange={e => setCvc(e.target.value)} maxLength="3" required />
+                  </div>
+                  <button type="submit" className="btn-green">Оплатить</button>
+                  <button type="button" className="btn-red" onClick={clearCart}>Очистить</button>
+                </form>
+              </>
+            )}
           </div>
         } />
       </Routes>
