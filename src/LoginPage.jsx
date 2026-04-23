@@ -140,7 +140,7 @@ export default function LoginPage({ onLogin }) {
             onMouseEnter={e => e.target.style.color = "#27ae60"}
             onMouseLeave={e => e.target.style.color = "#aaa"}
           >
-            Вход для администраторов →
+            админка →
           </Link>
         </div>
 

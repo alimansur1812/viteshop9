@@ -54,7 +54,6 @@ export default function AdminPage({ products, onAdd, onUpdate, onDelete, adminUs
 
   return (
     <div className="page">
-      {/* Шапка */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
         <div>
           <h2 style={{ margin: 0 }}>Панель администратора</h2>
@@ -159,7 +158,7 @@ export default function AdminPage({ products, onAdd, onUpdate, onDelete, adminUs
       </div>
 
       <p style={{ marginTop: "16px", color: "#aaa", fontSize: "12px" }}>
-        * Изменения видны в каталоге сразу. После перезагрузки страницы сбрасываются (DummyJSON не сохраняет данные).
+        * Изменения видны в каталоге. После перезагрузки страницы сбрасываются (DummyJSON не сохраняет данные).
       </p>
     </div>
   );
